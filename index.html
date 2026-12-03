@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>TikTok Scroll-Back</title>
+<style>
+  :root{--bg:#000;--panel:#0e0e10;--line:#26262a;--txt:#f4f4f5;--mute:#8d8e95;--red:#fe2c55;--red2:#c2002b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{background:#000}
+  body{margin:0;color:var(--txt);font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.96);backdrop-filter:blur(8px);box-shadow:0 1px 0 var(--red2);padding-top:env(safe-area-inset-top)}
+  .top{max-width:1280px;margin:0 auto;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .logo{font-weight:800;font-size:19px}
+  .logo b{color:var(--red)}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn,select,input[type=text]{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:14px;font-family:inherit;max-width:100%}
+  select option{background:#111;color:#fff}
+  .tabs{max-width:1280px;margin:0 auto;padding:0 10px;display:flex;gap:2px;border-top:1px solid var(--line);align-items:center;overflow-x:auto}
+  .tab{background:none;border:0;color:var(--mute);padding:11px 12px;font-size:15px;font-weight:700;cursor:pointer;border-bottom:3px solid transparent;font-family:inherit;white-space:nowrap}
+  .tab.on{color:#fff;border-bottom-color:var(--red)}
+  .stats{margin-inline-start:auto;color:var(--mute);font-size:12px;white-space:nowrap;padding-inline:8px}
+  main{max-width:1280px;margin:0 auto;padding:12px}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  @media(max-width:1000px){.grid{grid-template-columns:repeat(4,1fr)}}
+  @media(max-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:420px){.grid{grid-template-columns:repeat(2,1fr)}}
+  .card{position:relative;aspect-ratio:9/16;background:#070707;border-radius:8px;overflow:hidden;cursor:pointer;border:1px solid #1a1a1c}
+  .card:active,.card:hover{border-color:var(--red)}
+  .card iframe{position:absolute;top:0;left:0;width:325px;height:740px;border:0;transform-origin:0 0;transform:scale(var(--s,.58));pointer-events:none;background:#000}
+  .card .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .card .ph i{width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:15px solid rgba(254,44,85,.5)}
+  .badge{position:absolute;z-index:3;font-size:11px;padding:2px 6px;border-radius:5px}
+  .date{bottom:7px;left:7px;background:rgba(0,0,0,.8);font-family:monospace;direction:ltr}
+  .type{top:7px;right:7px;background:var(--red)}
+  .type.like{background:#7a0019}
+  #empty{border:2px dashed #3a0710;border-radius:16px;padding:60px 18px;text-align:center;color:var(--mute);line-height:1.9}
+  #empty b{color:#fff;font-size:20px}
+  #more{text-align:center;color:var(--mute);padding:22px;font-size:14px}
+
+  nav.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:rgba(0,0,0,.96);border-top:1px solid var(--red2);padding-bottom:env(safe-area-inset-bottom)}
+  nav.bottom button{flex:1;background:none;border:0;color:var(--mute);padding:9px 0 8px;font-size:11px;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav.bottom button span{font-size:20px;line-height:1}
+  nav.bottom button.on{color:var(--red)}
+
+  #feed{position:fixed;inset:0;z-index:60;background:#000;display:none}
+  #feed.on{display:block}
+  #fscroll{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;outline:none;scrollbar-width:none}
+  #fscroll::-webkit-scrollbar{display:none}
+  .slide{height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+  .pbox{position:relative;height:100%;aspect-ratio:9/16;max-width:100%;background:#000}
+  .pbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+  .spin{position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px;border:3px solid #333;border-top-color:var(--red);border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .tap{position:absolute;inset:0;z-index:2}
+  .slide.direct .tap{display:none}
+  .slide.flash::after{content:attr(data-ic);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:64px;color:#fff;opacity:.85;z-index:4;pointer-events:none;text-shadow:0 2px 12px #000}
+  .meta{position:absolute;z-index:3;bottom:calc(22px + env(safe-area-inset-bottom));right:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+  .chip{background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px;font-size:13px;direction:ltr;font-family:monospace}
+  .chip.fav,.chip.like{font-family:inherit;direction:rtl;background:var(--red);font-weight:700}
+  .chip.like{background:#7a0019}
+  .side{position:absolute;z-index:3;left:10px;bottom:calc(90px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+  .sbtn{width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:21px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;border:1px solid rgba(254,44,85,.5)}
+  .sbtn small{font-size:9px;margin-top:-2px}
+  .cnt{position:absolute;z-index:3;top:calc(64px + env(safe-area-inset-top));left:12px;font-size:12px;color:#fff;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:10px;direction:ltr}
+  .ftop{position:absolute;z-index:10;top:0;left:0;right:0;padding:calc(8px + env(safe-area-inset-top)) 10px 18px;display:flex;gap:7px;align-items:center;background:linear-gradient(#000 20%,transparent)}
+  .ftop select,.ftop button{background:rgba(20,20,22,.9);color:#fff;border:1px solid #3a3a3e;border-radius:18px;padding:7px 11px;font-size:13px;font-family:inherit;min-width:0}
+  .ftop button{width:38px;height:38px;border-radius:50%;padding:0;font-size:17px;flex:none;border-color:var(--red)}
+  .ftop select{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo">Tik<b>Tok</b> · Scroll-Back</div>
+    <div class="ctl">
+      <select id="month"><option value="">כל החודשים</option></select>
+      <select id="sort"><option value="desc">מהחדש לישן</option><option value="asc">מהישן לחדש</option></select>
+      <input type="text" id="q" placeholder="תאריך (2025-06-29)" size="14">
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-t="all">הכל <span id="c-all"></span></button>
+    <button class="tab" data-t="fav">מועדפים <span id="c-fav"></span></button>
+    <button class="tab" data-t="like">לייקים <span id="c-like"></span></button>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<main>
+  <div id="empty"><b>טען את קבצי ה-JSON של טיקטוק</b><br>לחץ על "טען" למטה ובחר קובץ אחד או כמה קבצים (למשל כמה חודשים). הם יישמרו באפליקציה, ולא צריך לטעון שוב.</div>
+  <div class="grid" id="grid"></div>
+  <div id="more"></div>
+</main>
+
+<input type="file" id="file" accept=".json,application/json,text/plain,*/*" multiple hidden>
+
+<nav class="bottom">
+  <button id="n-grid" class="on"><span>▦</span>גריד</button>
+  <button id="n-feed"><span>▶</span>פיד</button>
+  <button id="n-load"><span>📂</span>טען</button>
+  <button id="n-clear"><span>🗑</span>נקה</button>
+</nav>
+
+<div id="feed">
+  <div class="ftop">
+    <button id="fclose" title="סגור">✕</button>
+    <select id="f-tab"><option value="all">הכל</option><option value="fav">מועדפים</option><option value="like">לייקים</option></select>
+    <select id="f-month"><option value="">כל החודשים</option></select>
+    <select id="f-engine"><option value="player">נגן A</option><option value="embed">נגן B</option></select>
+  </div>
+  <div id="fscroll" tabindex="0"></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const S={items:[],view:[],tab:'all',month:'',q:'',sort:'desc',shown:0,
+         feedOpen:false,cur:-1,fRendered:0,last:0,engine:lsGet('tt_engine')||'player',muted:true};
+const STEP=90, MOUNT_GAP=140, FEED_CHUNK=300;
+const grid=$('#grid'), more=$('#more'), empty=$('#empty'), fs=$('#fscroll');
+
+function save(){lsSet('tt_items_v1',JSON.stringify(S.items.map(x=>[x.id,x.type,x.date])))}
+function restore(){
+  try{
+    const a=JSON.parse(lsGet('tt_items_v1')||'[]');
+    S.items=a.map(([id,type,date])=>({id,type,date,ts:Date.parse((date||'').replace(' ','T'))||0}));
+  }catch(e){S.items=[]}
+}
+
+$('#n-load').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{readFiles([...e.target.files]);e.target.value=''};
+['dragover','drop'].forEach(ev=>addEventListener(ev,e=>e.preventDefault()));
+addEventListener('drop',e=>readFiles([...e.dataTransfer.files]));
+$('#n-clear').onclick=()=>{ if(!S.items.length||confirm('למחוק את כל הנתונים שנטענו?')){S.items=[];save();refresh()} };
+
+async function readFiles(files){
+  const seen=new Set(S.items.map(x=>x.type+x.id));
+  let bad=0;
+  for(const f of files){
+    try{
+      const d=JSON.parse(await f.text()), lf=d['Likes and Favorites']||{};
+      const fav=(lf['Favorite Videos']||{})['FavoriteVideoList']||[];
+      const lk=(lf['Like List']||{})['ItemFavoriteList']||[];
+      const push=(type,date,link)=>{
+        const m=(link||'').match(/video\/(\d+)/); if(!m) return;
+        const k=type+m[1]; if(seen.has(k)) return; seen.add(k);
+        S.items.push({id:m[1],type,date:date||'',ts:Date.parse((date||'').replace(' ','T'))||0});
+      };
+      fav.forEach(i=>push('fav',i.Date,i.Link));
+      lk.forEach(i=>push('like',i.date,i.link));
+    }catch(err){bad++}
+  }
+  if(bad) alert(bad+' קבצים לא נקראו (לא JSON תקין)');
+  save(); refresh();
+}
+
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+function setTab(t){
+  S.tab=t; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  $('#f-tab').value=t; refresh(true);
+}
+$('#month').onchange=e=>{S.month=e.target.value;$('#f-month').value=S.month;refresh(true)};
+$('#f-month').onchange=e=>{S.month=e.target.value;$('#month').value=S.month;refresh(true)};
+$('#f-tab').onchange=e=>setTab(e.target.value);
+$('#sort').onchange=e=>{S.sort=e.target.value;refresh(true)};
+$('#q').oninput=e=>{S.q=e.target.value.trim();refresh(true)};
+
+function refresh(keepMonths){
+  if(!keepMonths){
+    const ms=[...new Set(S.items.map(x=>x.date.slice(0,7)).filter(Boolean))].sort().reverse();
+    const html='<option value="">כל החודשים</option>'+ms.map(m=>`<option value="${m}">${m}</option>`).join('');
+    ['#month','#f-month'].forEach(id=>{const sel=$(id);sel.innerHTML=html;sel.value=ms.includes(S.month)?S.month:''});
+    S.month=$('#month').value;
+  }
+  const cnt={all:S.items.length,fav:0,like:0}; S.items.forEach(x=>cnt[x.type]++);
+  ['all','fav','like'].forEach(t=>$('#c-'+t).textContent=cnt[t]?`(${cnt[t]})`:'');
+  S.view=S.items.filter(x=>(S.tab==='all'||x.type===S.tab)&&(!S.month||x.date.startsWith(S.month))&&(!S.q||x.date.includes(S.q)));
+  S.view.sort((a,b)=>S.sort==='desc'?b.ts-a.ts:a.ts-b.ts);
+  unmountAll(); grid.textContent=''; S.shown=0;
+  empty.style.display=S.items.length?'none':'';
+  $('#stats').textContent=S.items.length?`${S.view.length} / ${S.items.length}`:'';
+  gridMore();
+  if(S.feedOpen) openFeed(0);
+}
+
+function fmt(s){const d=new Date((s||'').replace(' ','T'));return isNaN(d)?(s||'').split(' ')[0]:d.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'})}
+
+function gridMore(){
+  const end=Math.min(S.shown+STEP,S.view.length), frag=document.createDocumentFragment();
+  for(let i=S.shown;i<end;i++){
+    const v=S.view[i], c=document.createElement('div');
+    c.className='card'; c.dataset.i=i; c._id=v.id;
+    c.innerHTML='<div class="ph"><i></i></div>'+
+      `<span class="badge type ${v.type}">${v.type==='fav'?'מועדף':'לייק'}</span>`+
+      `<span class="badge date">${fmt(v.date)}</span>`;
+    c.onclick=()=>openFeed(i);
+    frag.appendChild(c); gio.observe(c);
+  }
+  grid.appendChild(frag); S.shown=end; fitScale();
+  more.textContent=S.view.length?(S.shown<S.view.length?'גלול למטה לעוד...':'זה הסוף'):(S.items.length?'אין תוצאות לסינון הזה':'');
+}
+addEventListener('scroll',()=>{if(!S.feedOpen&&innerHeight+scrollY>=document.body.offsetHeight-800&&S.shown<S.view.length)gridMore()});
+
+const gq=[];
+const gio=new IntersectionObserver(es=>es.forEach(e=>{
+  const c=e.target; c._vis=e.isIntersecting;
+  if(e.isIntersecting){ if(!c._f&&!gq.includes(c)) gq.push(c); }
+  else{ gUnmount(c); const k=gq.indexOf(c); if(k>-1) gq.splice(k,1); }
+}),{rootMargin:'500px 0px'});
+setInterval(()=>{
+  if(S.feedOpen) return;
+  const c=gq.shift(); if(c&&c.isConnected&&c._vis&&!c._f) gMount(c);
+},MOUNT_GAP);
+function gMount(c){
+  const f=document.createElement('iframe');
+  f.src='https://www.tiktok.com/embed/v2/'+c._id;
+  f.setAttribute('scrolling','no'); f.setAttribute('loading','lazy');
+  c.insertBefore(f,c.firstChild); c._f=f;
+}
+function gUnmount(c){ if(c._f){c._f.remove();c._f=null} }
+function unmountAll(){ gq.length=0; grid.querySelectorAll('.card').forEach(c=>{gio.unobserve(c);gUnmount(c)}) }
+function fitScale(){
+  const c=grid.querySelector('.card'); if(!c) return;
+  grid.style.setProperty('--s',(c.clientWidth/325).toFixed(4));
+}
+addEventListener('resize',fitScale);
+
+function playerURL(id){
+  return S.engine==='embed'
+    ? 'https://www.tiktok.com/embed/v2/'+id
+    : 'https://www.tiktok.com/player/v1/'+id+'?autoplay=1&loop=1&rel=0&music_info=0&description=0&native_context_menu=0&closed_caption=0';
+}
+function post(f,type,value){ try{f.contentWindow.postMessage({'x-tiktok-player':true,type,value},'*')}catch(e){} }
+
+const sio=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting&&e.intersectionRatio>=.6) activate(+e.target.dataset.i);
+}),{root:fs,threshold:[.6]});
+
+function makeSlide(i){
+  const v=S.view[i], s=document.createElement('section');
+  s.className='slide'; s.dataset.i=i;
+  s.innerHTML=
+   '<div class="pbox"><div class="spin"></div></div><div class="tap"></div>'+
+   `<div class="meta"><span class="chip ${v.type}">${v.type==='fav'?'מועדף':'לייק'}</span><span class="chip">${fmt(v.date)}</span></div>`+
+   `<div class="side"><a class="sbtn" target="_blank" rel="noopener" href="https://www.tiktok.com/@tiktok/video/${v.id}">↗<small>טיקטוק</small></a>`+
+   `<button class="sbtn mute">${S.muted?'🔇':'🔊'}</button><button class="sbtn direct">🎛</button></div>`+
+   `<div class="cnt">${i+1} / ${S.view.length}</div>`;
+  return s;
+}
+function renderFeed(upTo){
+  const end=Math.min(upTo,S.view.length), frag=document.createDocumentFragment();
+  for(let i=S.fRendered;i<end;i++){ const s=makeSlide(i); frag.appendChild(s); sio.observe(s); }
+  fs.appendChild(frag); S.fRendered=end;
+}
+function slideAt(i){ return fs.children[i]||null }
+function mountSlide(s){
+  if(!s||s._f) return;
+  const v=S.view[+s.dataset.i], f=document.createElement('iframe');
+  f.src=playerURL(v.id);
+  f.allow='autoplay; fullscreen; encrypted-media'; f.setAttribute('allowfullscreen','');
+  f.onload=()=>{ const sp=s.querySelector('.spin'); if(sp) sp.style.display='none'; if(!S.muted) post(f,'unMute') };
+  s.querySelector('.pbox').appendChild(f); s._f=f; s._playing=true;
+}
+function unmountSlide(s){
+  if(!s||!s._f) return;
+  s._f.remove(); s._f=null;
+  const sp=s.querySelector('.spin'); if(sp) sp.style.display='';
+}
+function activate(i){
+  if(i===S.cur) return;
+  unmountSlide(slideAt(S.cur)); S.cur=i; S.last=i;
+  mountSlide(slideAt(i));
+  if(i>S.fRendered-30) renderFeed(S.fRendered+FEED_CHUNK);
+}
+function openFeed(i){
+  if(!S.view.length){ alert('אין סרטונים להצגה. טען קבצי JSON קודם.'); return; }
+  i=Math.max(0,Math.min(i,S.view.length-1));
+  S.feedOpen=true; $('#feed').classList.add('on'); document.body.style.overflow='hidden';
+  grid.querySelectorAll('.card').forEach(gUnmount); gq.length=0;
+  sio.disconnect(); fs.textContent=''; S.fRendered=0; S.cur=-1;
+  $('#f-tab').value=S.tab; $('#f-month').value=S.month; $('#f-engine').value=S.engine;
+  renderFeed(i+FEED_CHUNK);
+  fs.scrollTop=i*fs.clientHeight;
+  fs.focus({preventScroll:true});
+  setNav('n-feed');
+}
+function closeFeed(){
+  S.feedOpen=false; sio.disconnect(); fs.textContent=''; S.cur=-1;
+  $('#feed').classList.remove('on'); document.body.style.overflow='';
+  grid.querySelectorAll('.card').forEach(c=>{ if(c._vis&&!c._f&&!gq.includes(c)) gq.push(c) });
+  setNav('n-grid');
+}
+function setNav(id){ ['n-grid','n-feed'].forEach(x=>$('#'+x).classList.toggle('on',x===id)) }
+
+$('#fclose').onclick=closeFeed;
+$('#n-grid').onclick=()=>{ if(S.feedOpen) closeFeed(); scrollTo({top:0,behavior:'smooth'}) };
+$('#n-feed').onclick=()=>openFeed(S.last||0);
+$('#f-engine').onchange=e=>{
+  S.engine=e.target.value; lsSet('tt_engine',S.engine);
+  const s=slideAt(S.cur); if(s){unmountSlide(s);mountSlide(s)}
+};
+
+fs.addEventListener('click',e=>{
+  const s=e.target.closest('.slide'); if(!s) return;
+  if(e.target.closest('.mute')){
+    S.muted=!S.muted;
+    fs.querySelectorAll('.mute').forEach(b=>b.textContent=S.muted?'🔇':'🔊');
+    const cs=slideAt(S.cur); if(cs&&cs._f) post(cs._f,S.muted?'mute':'unMute');
+    return;
+  }
+  if(e.target.closest('.direct')){ s.classList.toggle('direct'); return; }
+  if(e.target.closest('.tap')&&s._f){
+    s._playing=!s._playing; post(s._f,s._playing?'play':'pause');
+    s.dataset.ic=s._playing?'▶':'⏸'; s.classList.add('flash');
+    setTimeout(()=>s.classList.remove('flash'),450);
+  }
+});
+addEventListener('keydown',e=>{
+  if(!S.feedOpen) return;
+  if(e.key==='Escape') closeFeed();
+  if(e.key==='ArrowDown'){e.preventDefault();fs.scrollBy({top:fs.clientHeight,behavior:'smooth'})}
+  if(e.key==='ArrowUp'){e.preventDefault();fs.scrollBy({top:-fs.clientHeight,behavior:'smooth'})}
+});
+
+window.onAndroidBack=()=>{ if(S.feedOpen){closeFeed();return true} return false };
+
+restore(); refresh();
+</script>
+</body>
+</html>
